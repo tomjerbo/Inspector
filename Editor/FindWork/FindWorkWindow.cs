@@ -12,16 +12,32 @@ namespace Jerbo.Inspector {
             find_work_window         = GetWindow<FindWorkWindow>(WINDOW_TITLE, true);
             find_work_window.minSize = new Vector2(240, 360);
             find_work_window.Show();
-            find_assets();
         }
 
         const string WINDOW_TITLE = "Find Work";
         static FindWorkWindow find_work_window;
-        static readonly List<(string, GameObject, FindWork)> prefabs = new (64);
+        static readonly List<Work_Object_Data> prefabs = new (64);
+        static int work_types_to_display_flags;
+        static int num_of_work_types_found;
+        static int[] work_type_selection_state;
+        static FindWork.Work_Type selected_work_type;
 
         bool is_dragging_scrollbar_with_mouse;
         Vector2 scroll_pos;
         Vector2 scroll_pos_target;
+
+        struct Work_Object_Data {
+            public FindWork work;
+            public string details;
+            public GameObject prefab_gob;
+            public Texture2D prefab_icon;
+            public Work_Object_Data(FindWork work, string details, GameObject prefab_gob, Texture2D prefab_icon) {
+                this.work        = work;
+                this.details     = details;
+                this.prefab_gob  = prefab_gob;
+                this.prefab_icon = prefab_icon;
+            }
+        }
 
         void OnEnable() {
             wantsLessLayoutEvents      = false;
@@ -76,9 +92,8 @@ namespace Jerbo.Inspector {
                             continue;
 
                         // prefabs.Add((gob.name, false));
-                        var nearest_instance_root = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(work_cmp);
-                        var nearest_instance_root_gob =
-                            AssetDatabase.LoadAssetAtPath<GameObject>(nearest_instance_root);
+                        var nearest_instance_root= PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(work_cmp);
+                        var nearest_instance_root_gob = AssetDatabase.LoadAssetAtPath<GameObject>(nearest_instance_root);
                         // var nearest_prefab_instance_root = PrefabUtility.GetNearestPrefabInstanceRoot(work_cmp);
                         // var outer_prefab_instance_root = PrefabUtility.GetOutermostPrefabInstanceRoot(work_cmp);
                         // var original_source_root = PrefabUtility.GetOriginalSourceRootWhereGameObjectIsAdded(work_cmp.gameObject);
@@ -105,9 +120,13 @@ namespace Jerbo.Inspector {
 
                     bool has_value = string.IsNullOrEmpty(found_valid) == false;
                     if (has_value) {
-                        prefabs.Add((obj.name + (has_value && string.CompareOrdinal(obj.name, found_valid) != 0
-                                         ? " -> " + found_valid
-                                         : ""), gob, fw));
+                        int    completed_work = 0;
+                        foreach (FindWork.Work_Reference work_reference in fw.references) {
+                            if (work_reference.work_status == FindWork.Work_Status.done) completed_work++;
+                        }
+                        
+                        string detail = $"\"{gob.name}\" - {fw.work_type} ({completed_work} / {fw.references.Count})";
+                        prefabs.Add(new Work_Object_Data(fw, detail, gob, AssetPreview.GetAssetPreview(gob)));
                     }
 
                     // prefabs.Add(obj);
@@ -118,43 +137,83 @@ namespace Jerbo.Inspector {
         }
 
         void OnGUI() {
-            Repaint(); // always repaint, fuck it
-
-            const float LABEL_HEIGHT              = 32;
+            const float LABEL_HEIGHT              = 62;
             const float BUTTON_HEIGHT             = 52;
             const float SCROLL_BAR_WIDTH          = 20;
             const float RECT_AUTO_SPACING         = 2;
-            const float BUTTON_AND_SPACING_HEIGHT = BUTTON_HEIGHT + FindWorkEditor.Styles.spacing;
+            const float BUTTON_AND_SPACING_HEIGHT = BUTTON_HEIGHT + Draw.spacing;
+            const char  TEXT_PADDING              = ' ';
 
-            float scroll_view_height = position.height - LABEL_HEIGHT - FindWorkEditor.Styles.spacing * 3;
-            Event input_event        = Event.current;
+            Draw.init_assets();
 
-            Rect label_rect = EditorGUILayout.GetControlRect(false, LABEL_HEIGHT);
-            EditorGUI.DrawRect(label_rect, FindWorkEditor.Styles.grey_dark);
-            if (GUI.Button(label_rect, "Find Work Window", FindWorkEditor.Styles.label_center)) {
-                find_assets();
+            Event input_event = Event.current;
+            if (input_event.type != EventType.Repaint) {
+                Repaint(); // always repaint, fuck it
             }
-
-            Rect scroll_view_rect = EditorGUILayout.GetControlRect(false, scroll_view_height);
-            Rect button_rect = new (scroll_view_rect) {
+            
+            Rect label_rect = EditorGUILayout.GetControlRect(false, LABEL_HEIGHT);
+            GUI.Label(label_rect, WINDOW_TITLE, Draw.header);
+            selected_work_type = (FindWork.Work_Type)EditorGUI.EnumPopup(label_rect,  selected_work_type, Draw.label_center_bottom);
+            
+            
+            float scroll_view_height = position.height - LABEL_HEIGHT - Draw.spacing * 3;
+            Rect  scroll_view_rect   = EditorGUILayout.GetControlRect(false, scroll_view_height);
+            Rect button_rect = new () {
                 height = BUTTON_HEIGHT,
-                width  = scroll_view_rect.width - FindWorkEditor.Styles.spacing * 2 - SCROLL_BAR_WIDTH + RECT_AUTO_SPACING * 2,
-                x      = scroll_view_rect.x - RECT_AUTO_SPACING,
-                y      = scroll_view_rect.y - FindWorkEditor.Styles.spacing,
+                width  = scroll_view_rect.width - Draw.spacing * 2 - SCROLL_BAR_WIDTH + RECT_AUTO_SPACING * 2,
+                x      = 0, // buttons will get relative position in scroll view
+                y      = 0, // buttons will get relative position in scroll view
             };
             Rect scroll_bar_rect = new () {
                 height = scroll_view_rect.height,
-                width  = SCROLL_BAR_WIDTH - FindWorkEditor.Styles.spacing,
+                width  = SCROLL_BAR_WIDTH - Draw.spacing,
                 x      = scroll_view_rect.xMax - SCROLL_BAR_WIDTH + RECT_AUTO_SPACING,
                 y      = scroll_view_rect.y,
             };
+            
 
+            
             scroll_pos.x = 0;
-            Vector2 scroll_offset = new (0, -32);
+            Vector2 scroll_offset = new (0, 0);
             GUI.BeginClip(scroll_view_rect, scroll_offset - scroll_pos_target, Vector2.zero, false);
-            int button_count = prefabs.Count * 6;
+            int button_count       = prefabs.Count;
+            int visible_work_items = 0;
             for (int idx = 0; idx < button_count; idx++) {
-                GUI.Button(button_rect, prefabs[idx % prefabs.Count].Item1);
+                Work_Object_Data work_object = prefabs[idx % prefabs.Count];
+                if (work_object.work.work_type != selected_work_type) {
+                    continue;
+                }
+                visible_work_items++;
+
+                if (work_object.prefab_icon == null && AssetPreview.IsLoadingAssetPreview(work_object.prefab_gob.GetEntityId()) == false) {
+                    work_object.prefab_icon      = AssetPreview.GetAssetPreview(work_object.prefab_gob);
+                    prefabs[idx % prefabs.Count] = work_object;
+                }
+
+                int work_done  = 0;
+                int work_total = work_object.work.references.Count;
+                foreach (FindWork.Work_Reference work_ref in work_object.work.references) {
+                    if (work_ref.work_status == FindWork.Work_Status.done) {
+                        work_done++;
+                    }
+                }
+
+                float  work_done_percentage = Mathf.InverseLerp(0, work_total, work_done);
+                Color  work_done_color      = Color.Lerp(Draw.red, Draw.green, work_done_percentage);
+                string work_color           = ColorUtility.ToHtmlStringRGB(work_done_color);
+                
+                work_object.details = $"<Color=#{work_color}>[{work_done}/{work_total}]</Color> - {work_object.prefab_gob.name}";
+                GUIContent cont                = new ($"{TEXT_PADDING}{work_object.details}", work_object.prefab_icon);
+                Rect[]     open_or_ping_button = button_rect.divide_horizontal_fixed_from_right(Draw.spacing, 56);
+
+                if (GUI.Button(open_or_ping_button[0], cont, Draw.style_button)) {
+                    AssetDatabase.OpenAsset(work_object.prefab_gob);
+                }
+                
+                if (GUI.Button(open_or_ping_button[1], "Ping", Draw.style_button_centered)) {
+                    EditorGUIUtility.PingObject(work_object.prefab_gob);
+                }
+                
                 button_rect.y += BUTTON_AND_SPACING_HEIGHT;
             }
 
@@ -165,7 +224,7 @@ namespace Jerbo.Inspector {
             const float SCROLL_SPEED      = 9f;
             const float SCROLL_LERP_SPEED = 1.2f;
 
-            float scrollable_size = Math.Max(0, button_count * BUTTON_AND_SPACING_HEIGHT - scroll_view_rect.height);
+            float scrollable_size = Math.Max(0, visible_work_items * BUTTON_AND_SPACING_HEIGHT - scroll_view_rect.height);
             if (input_event.isScrollWheel) {
                 scroll_pos.y += input_event.delta.y * SCROLL_SPEED;
             }
@@ -186,7 +245,7 @@ namespace Jerbo.Inspector {
 
             // Scroll bar
             float scroll_bar_height = scroll_bar_rect.height;
-            float content_height    = button_count * BUTTON_AND_SPACING_HEIGHT;
+            float content_height    = visible_work_items * BUTTON_AND_SPACING_HEIGHT;
 
             float scroll_handle_height = scroll_bar_height * Mathf.InverseLerp(0, content_height, scroll_bar_height);
             float room_to_scroll       = Mathf.Max(content_height - scroll_bar_height, 0);
@@ -206,9 +265,10 @@ namespace Jerbo.Inspector {
                 height = scroll_handle_height - RECT_AUTO_SPACING,
                 y      = scroll_bar_rect.y + scroll_handle_pos
             };
-
-            EditorGUI.DrawRect(scroll_bar_rect,        FindWorkEditor.Styles.grey_dark * 0.6f);
-            EditorGUI.DrawRect(scroll_bar_handle_rect, FindWorkEditor.Styles.grey_dark * (is_dragging_scrollbar_with_mouse ? 1.2f : 1.0f));
+            
+            
+            Draw.rect(scroll_bar_rect,        Draw.grey_dark_bright * 0.6f);
+            Draw.rect(scroll_bar_handle_rect, Draw.grey_dark_bright * (is_dragging_scrollbar_with_mouse ? 1.2f : 1.0f));
         }
     }
 }

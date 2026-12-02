@@ -173,9 +173,42 @@ public static class Rect_Extensions {
             
             result_rects[idx] = split;
         }
+
+        return result_rects;
+    }
+    
+    
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Rect[] divide_horizontal_fixed_from_left(this Rect rect, float spacing, float left_rect_size) {
+        Rect[] result_rects = new Rect[2];
+        result_rects[0]       = rect;
+        result_rects[0].width = left_rect_size;
+        
+        result_rects[1]       =  rect;
+        result_rects[1].x     =  result_rects[0].xMax + spacing;
+        result_rects[1].width -= result_rects[0].width + spacing;
         
         return result_rects;
     }
+    
+        
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Rect[] divide_horizontal_fixed_from_right(this Rect rect, float spacing, float right_rect_size) {
+        Rect[] result_rects = new Rect[2];
+        result_rects[0]       =  rect;
+        result_rects[0].width -= right_rect_size + spacing;
+        
+        result_rects[1]       =  rect;
+        result_rects[1].width =  right_rect_size;
+        result_rects[1].x     += result_rects[0].xMax + spacing;
+        
+        return result_rects;
+    }
+    
+    
+    
+    
+    
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Rect[] split_vertical_custom(this Rect rect, float spacing, params float[] split_ratios) {
@@ -210,18 +243,67 @@ public static class Rect_Extensions {
         return result_rects;
     }
 
+    
+    
+    
 
 #if UNITY_EDITOR
-    
+
+    const float DEBUG_COLOR_SCALE = 0.67f;
     // Debugging stuff
     public static void debug_display_colored_rects(ref int color_index, params Rect[] rects) {
-        float color_scale = 0.67f;
         for (int idx = 0; idx < rects.Length; idx++) {
-            float r = Mathf.Abs(Mathf.Sin(color_index++ * color_scale));
-            float g = Mathf.Abs(Mathf.Sin(color_index++ * color_scale));
-            float b = Mathf.Abs(Mathf.Sin(color_index++ * color_scale));
+            float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
             UnityEditor.EditorGUI.DrawRect(rects[idx], new Color(r,g,b));
         }
+    }
+    
+    // Debugging stuff
+    public static void debug_display_colored_rects(params Rect[] rects) {
+        int   color_index = 0;
+        for (int idx = 0; idx < rects.Length; idx++) {
+            float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            UnityEditor.EditorGUI.DrawRect(rects[idx], new Color(r,g,b));
+        }
+    }
+    
+    public static int debug_display_colored_rects(this Rect[] rects, int color_index = 0) {
+        for (int idx = 0; idx < rects.Length; idx++) {
+            float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            UnityEditor.EditorGUI.DrawRect(rects[idx], new Color(r,g,b));
+        }
+
+        return color_index;
+    }
+    
+    public static void debug_display_colored_rects(this Rect[] rects, ref int color_index) {
+        for (int idx = 0; idx < rects.Length; idx++) {
+            float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+            UnityEditor.EditorGUI.DrawRect(rects[idx], new Color(r,g,b));
+        }
+    }
+    
+    public static int debug_display_colored_rects(this Rect rect, int color_index = 0) {
+        float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        UnityEditor.EditorGUI.DrawRect(rect, new Color(r,g,b));
+        return color_index;
+    }
+    
+    public static void debug_display_colored_rects(this Rect rect, ref int color_index) {
+        float r = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        float g = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        float b = Mathf.Abs(Mathf.Sin(color_index++ * DEBUG_COLOR_SCALE));
+        UnityEditor.EditorGUI.DrawRect(rect, new Color(r,g,b));
     }
     
 #endif

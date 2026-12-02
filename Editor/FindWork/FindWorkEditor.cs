@@ -71,10 +71,10 @@ public class FindWorkEditor : Editor {
         int num_buttons      = 3;
         float button_height  = 28;
         
-        Rect work_status_area       = EditorGUILayout.GetControlRect(false, button_height);
-        Rect find_ref_and_type      = EditorGUILayout.GetControlRect(false, button_height);
-        Rect[] work_status_buttons  = work_status_area.split_even_horizontal(num_buttons, Styles.spacing);
-        Rect[] ref_and_type         = find_ref_and_type.split_horizontal_custom(Styles.spacing, 0.5f, 0.5f);
+        Rect   work_status_area    = EditorGUILayout.GetControlRect(false, button_height);
+        Rect   find_ref_and_type   = EditorGUILayout.GetControlRect(false, button_height);
+        Rect[] work_status_buttons = work_status_area.split_even_horizontal(num_buttons, Draw.spacing);
+        Rect[] ref_and_type        = find_ref_and_type.split_horizontal_custom(Draw.spacing, 0.5f, 0.5f);
         
         draw_work_all(work_status_buttons[0]);
         draw_work_in_progress(work_status_buttons[1]);
@@ -84,7 +84,7 @@ public class FindWorkEditor : Editor {
     }
     
     void draw_work_type_dropdown(Rect rect, ref FindWork work_ref) {
-        FindWork.Work_Type selected = (FindWork.Work_Type)EditorGUI.Popup(rect, (int)work_ref.work_type, FindWork.work_type_names, Styles.popup_center);
+        FindWork.Work_Type selected = (FindWork.Work_Type)EditorGUI.Popup(rect, (int)work_ref.work_type, FindWork.work_type_names, Draw.popup_center);
 
         if (work_ref.work_type != selected) {
             if (has_no_data_changes(ref work_ref) || EditorUtility.DisplayDialog(CHANGE_TYPE_PROMPT_TITLE, CHANGE_TYPE_PROMPT_MESSAGE, CHANGE_TYPE_PROMPT_OK, CHANGE_TYPE_PROMPT_CANCEL))
@@ -118,8 +118,8 @@ public class FindWorkEditor : Editor {
         
         Rect rect_full              = EditorGUILayout.GetControlRect(false, full_element_height + padding_between_elements);
         rect_full                   = rect_full.trim_top(padding_between_elements);
-        Rect[] vertical_group       = rect_full.split_vertical_custom(Styles.spacing, 0.22f, 0.28f, 0.5f);
-        Rect[] progress_and_object  = vertical_group[1].split_horizontal_custom(Styles.spacing, 0.2f, 0.8f);
+        Rect[] vertical_group      = rect_full.split_vertical_custom(Draw.spacing, 0.22f, 0.28f, 0.5f);
+        Rect[] progress_and_object = vertical_group[1].split_horizontal_custom(Draw.spacing, 0.2f, 0.8f);
         
         Rect rect_name      = vertical_group[0];
         Rect rect_object    = progress_and_object[1];
@@ -141,14 +141,14 @@ public class FindWorkEditor : Editor {
         highlight_rect.width     = 2;
         float highlight_spacing  = 2f;
         
-        Color color = is_marked_completed ? Styles.green : Styles.blue;
-        EditorGUI.DrawRect(highlight_rect.trim_top(name_rect_height + Styles.spacing + highlight_spacing), color * 0.35f);
-        EditorGUI.DrawRect(highlight_rect.trim_bottom(rect_full.height - (name_rect_height + Styles.spacing) + highlight_spacing), color * 0.5f);
+        Color color = is_marked_completed ? Draw.green_bright : Draw.blue_bright;
+        EditorGUI.DrawRect(highlight_rect.trim_top(name_rect_height + Draw.spacing + highlight_spacing),                         color * 0.35f);
+        EditorGUI.DrawRect(highlight_rect.trim_bottom(rect_full.height - (name_rect_height + Draw.spacing) + highlight_spacing), color * 0.5f);
     }
 
 
     void draw_find_refs(Rect rect) {
-        set_bg_color(Styles.grey);
+        set_bg_color(Draw.grey_bright);
         if (GUI.Button(rect, "Find Work")) {
             Undo.RecordObject(find_work, "Find work references");
             find_refs(ref find_work.references, find_work.get_work_type, find_work.transform);
@@ -156,7 +156,7 @@ public class FindWorkEditor : Editor {
     }
 
     void draw_work_all(Rect rect) {
-        set_bg_color(find_work.display_setting == all ? Styles.green : Styles.grey);
+        set_bg_color(find_work.display_setting == all ? Draw.green_bright : Draw.grey_bright);
         if (GUI.Button(rect, work_all_text)) {
             Undo.RecordObject(find_work, "Display all work");
             find_work.display_setting = all;
@@ -165,7 +165,7 @@ public class FindWorkEditor : Editor {
     }
 
     void draw_work_in_progress(Rect rect) {
-        set_bg_color(find_work.display_setting == todo ? Styles.blue : Styles.grey);
+        set_bg_color(find_work.display_setting == todo ? Draw.blue_bright : Draw.grey_bright);
         if (GUI.Button(rect, work_in_progress_text)) {
             Undo.RecordObject(find_work, "Display in progress work");
             find_work.display_setting = todo;
@@ -174,7 +174,7 @@ public class FindWorkEditor : Editor {
     }
 
     void draw_work_completed(Rect rect) {
-        set_bg_color(find_work.display_setting == done ? Styles.blue : Styles.grey);
+        set_bg_color(find_work.display_setting == done ? Draw.blue_bright : Draw.grey_bright);
         if (GUI.Button(rect, work_completed_text)) {
             Undo.RecordObject(find_work, "Display completed work");
             find_work.display_setting = done;
@@ -194,13 +194,13 @@ public class FindWorkEditor : Editor {
             string_builder.Append("]");
         }
         
-        GUI.contentColor = (work_ref.work_status == done ? Styles.green : Styles.blue) * 0.6f;
-        if (GUI.Button(rect, string_builder.ToString(), Styles.label_left)) {
+        GUI.contentColor = (work_ref.work_status == done ? Draw.green_bright : Draw.blue_bright) * 0.6f;
+        if (GUI.Button(rect, string_builder.ToString(), Draw.label_left)) {
             EditorGUIUtility.PingObject(work_ref.on_component);
         }
         
-        GUI.contentColor = Styles.grey;
-        GUI.Label(rect, work_ref.on_component_name, Styles.label_right);
+        GUI.contentColor = Draw.grey_bright;
+        GUI.Label(rect, work_ref.on_component_name, Draw.label_right);
         GUI.contentColor = Color.white;
     }
 
@@ -341,57 +341,12 @@ public class FindWorkEditor : Editor {
     
     void draw_progress(Rect rect, ref FindWork.Work_Reference work_ref) {
         bool is_marked_complete = work_ref.work_status == done;
-        set_bg_color(is_marked_complete ? Styles.green : Styles.blue);
+        set_bg_color(is_marked_complete ? Draw.green_bright : Draw.blue_bright);
         if (GUI.Button(rect, is_marked_complete ? work_completed_text : work_in_progress_text)) {
             Undo.RecordObject(find_work, "Change work status");
             work_ref.work_status = is_marked_complete ? todo : done;
         }
         set_bg_white();
-    }
-    
-    public struct Styles {
-        public const float spacing = 3;
-        public const float color_tint_adjustment = 2.0f;
-
-        public static readonly Color blue        = new Color(104f/255f, 154/255f, 194f/255f) * color_tint_adjustment;
-        public static readonly Color green       = new Color(144f/255f, 194/255f, 104f/255f) * color_tint_adjustment;
-        public static readonly Color grey        = new Color(96/255f, 96/255f, 96/255f) * color_tint_adjustment;
-        public static readonly Color grey_dark   = new Color(36/255f, 36/255f, 36/255f) * color_tint_adjustment;
-
-        public static readonly GUIContent empty_content = GUIContent.none;
-        public static readonly GUIStyle empty_style     = new ();
-        
-        public static readonly GUIStyle label = new (EditorStyles.label) {
-            fontStyle = FontStyle.Bold,
-            fontSize = 14,
-            contentOffset = new Vector2(0, -1),
-        };
-        
-        public static readonly GUIStyle label_center = new (label) {
-            alignment = TextAnchor.MiddleCenter,
-        };       
-        
-        public static readonly GUIStyle label_center_thin = new (label_center) {
-            fontStyle = FontStyle.Normal,
-            fontSize = 13,
-            contentOffset = Vector2.zero,
-        };
-        
-        public static readonly GUIStyle label_left = new (label) {
-            alignment = TextAnchor.MiddleLeft,
-        };
-        
-        public static readonly GUIStyle label_right = new (label) {
-            alignment = TextAnchor.MiddleRight,
-        };
-        
-        public static readonly GUIStyle popup_center = new (EditorStyles.popup) {
-            alignment = TextAnchor.MiddleCenter,
-            fontSize = 14,
-            contentOffset = new Vector2(0, -1),
-            fixedHeight = 0,
-            stretchHeight = true,
-        };
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -547,9 +502,9 @@ public class FindWorkEditor : Editor {
             // only care about fields
             FieldInfo[] fields_on_comp = comp_type.GetFields(binding_flags);
             foreach (FieldInfo field_info in fields_on_comp) {
-                if (visited_fields.Add(field_info) == false) {
-                    continue;
-                }
+                // if (visited_fields.Add(field_info) == false) {
+                //     continue;
+                // }
 
                 if (field_info.FieldType == object_type) {
                     add_reference(ref references, comp, field_info, FindWork.Field_Type.field, object_type, 0);

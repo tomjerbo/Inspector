@@ -67,6 +67,19 @@ public static class Input_Extensions {
         return false;
     }
     
+    public static bool mouse_held(this Event input_event, KeyCode key, bool use_event = true) {
+        if (input_event.is_input_event() == false) {
+            return false;
+        }
+        
+        if (input_event.isMouse && input_event.keyCode == key) {
+            if (use_event) input_event.Use();
+            return true;
+        }
+        
+        return false;
+    }
+    
         
     public static bool mouse_enter_window(this Event input_event, bool use_event = true) {
         if (input_event.is_input_event() == false) {
