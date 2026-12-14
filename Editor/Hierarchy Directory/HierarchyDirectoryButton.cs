@@ -26,7 +26,6 @@ namespace Jerbo
             EditorApplication.hierarchyChanged += OnHierarchyChanged;
 
             emptyStyle = new GUIStyle();
-            Debug.Log("Hierarchy Directory Initialized");
         }
         
         static void OnDrawHierarchyItem(int instanceid, Rect selectionrect) {
