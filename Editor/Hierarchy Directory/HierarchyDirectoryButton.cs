@@ -8,7 +8,6 @@ namespace Jerbo
     {
         static GameObject directory;
         static GameObject lastProcessedObject;
-
         static Texture icon;
         static Texture fenceIcon;
         static GUIStyle emptyStyle;
