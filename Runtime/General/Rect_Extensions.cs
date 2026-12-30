@@ -178,6 +178,53 @@ public static class Rect_Extensions {
     }
     
     
+    /// <returns>X = position, Y = width</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector2[] calc_split_even_horizontal(float full_width, int splits, float spacing) {
+        float[] split_size = new float[splits];
+        float   size       = 1.0f / splits;
+        for (int idx = 0; idx < splits; idx++) {
+            split_size[idx] = size;
+        }
+
+        return calc_split_horizontal_custom(full_width, spacing, split_size);
+    }
+    
+    
+    /// <returns>X = position, Y = width</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector2[] calc_split_horizontal_custom(float full_width, float spacing, params float[] split_ratios) {
+        Vector2[] result   = new Vector2[split_ratios.Length];
+        float     x_offset = 0;
+        for (int idx = 0; idx < split_ratios.Length; idx++) {
+            float width = full_width * split_ratios[idx];
+            
+            Vector2 split = new () {
+                x = x_offset,
+                y = width,
+            };
+
+            x_offset += width;
+            
+            if (idx == 0) {
+                split.y -= spacing * 0.5f;
+            }
+            else if (idx == split_ratios.Length - 1) {
+                split.x += spacing * 0.5f;
+                split.y -= spacing * 0.5f;
+            }
+            else {
+                split.x += spacing * 0.5f;
+                split.y -= spacing;
+            }
+            
+            result[idx] = split;
+        }
+        
+        return result;
+    }
+
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Rect[] divide_horizontal_fixed_from_left(this Rect rect, float spacing, float left_rect_size) {
         Rect[] result_rects = new Rect[2];

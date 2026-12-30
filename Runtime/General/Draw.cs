@@ -127,7 +127,11 @@ public static class Draw {
 
         EditorGUI.DrawRect(rect, color);
     }
-
+    
+    public static void text_label(Rect rect, string text) {
+        EditorGUI.LabelField(rect, text, label_center);
+    }
+    
     public static void set_color(Color col) {
         if (gui_color != col) {
             gui_color = col;
