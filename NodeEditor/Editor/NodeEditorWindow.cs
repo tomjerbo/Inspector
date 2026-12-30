@@ -163,6 +163,7 @@ namespace Jerbo.NodeEditor {
                         has_found_hover = true;
                         if (input_event.mouse_down(KeyCode.Mouse0)) {
                             drag_focus_target(node.pivot, input_event.control);
+                            move_to_end++;
                         }
                     }
                 }
