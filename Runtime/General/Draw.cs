@@ -2,7 +2,12 @@ using UnityEditor;
 using UnityEngine;
 
 public static class Draw {
+    
+    
     static bool has_loaded_assets;
+    static Color gui_color = Color.white;
+    static Color gui_color_bg = Color.white;
+    static Color gui_color_content = Color.white;
 
     public static void init_assets() {
         if (has_loaded_assets) {
@@ -12,6 +17,12 @@ public static class Draw {
         has_loaded_assets = true;
 
         draw_skin = Resources.Load<GUISkin>("Inspector Style");
+    }
+
+    public static void reset_frame_variables() {
+        gui_color         = Color.white;
+        gui_color_bg      = Color.white;
+        gui_color_content = Color.white;
     }
 
 
@@ -107,12 +118,35 @@ public static class Draw {
         stretchHeight = true,
     };
     
-    
     public static void rect(Rect rect, Color color, bool highlight_on_hover = false) {
-        if (highlight_on_hover && rect.Contains(Event.current.mousePosition)) {
-            color *= 1.2f;
+        if (rect.Contains(Event.current.mousePosition)) {
+            if (highlight_on_hover) {
+                color *= 1.2f;
+            }
         }
 
         EditorGUI.DrawRect(rect, color);
     }
+
+    public static void set_color(Color col) {
+        if (gui_color != col) {
+            gui_color = col;
+            GUI.color = col;
+        }
+    }
+
+    public static void set_color_bg(Color col) {
+        if (gui_color_bg != col) {
+            gui_color_bg = col;
+            GUI.color    = col;
+        }
+    }
+
+    public static void set_color_content(Color col) {
+        if (gui_color_content != col) {
+            gui_color_content = col;
+            GUI.color         = col;
+        }
+    }
+
 }

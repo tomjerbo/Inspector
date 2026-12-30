@@ -108,7 +108,7 @@ public static class Input_Extensions {
     }
 
     public static bool is_input_event(this Event input_event) {
-        return input_event.type != EventType.Layout && input_event.type != EventType.Repaint;
+        return input_event.type != EventType.Layout && input_event.type != EventType.Repaint && input_event.type != EventType.Ignore;
     }
 
 }
