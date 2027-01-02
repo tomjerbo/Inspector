@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
 namespace Jerbo.NodeEditor {
@@ -28,6 +29,7 @@ namespace Jerbo.NodeEditor {
             public Vector2 size = new (120, 0);
             public List<NodeElement> elements = new ();
             public bool rebuild_layout = true;
+            public bool is_selected;
 
             public void rebuild() {
                 rebuild_layout = true;
@@ -37,6 +39,7 @@ namespace Jerbo.NodeEditor {
         public class ButtonNode : Node {
             Header head;
             public ButtonNode() {
+                pivot = new ("im alive");
                 elements.AddRange(new List<NodeElement> {
                     new Header  { text = "Event" },
                     new Spacing { size = new Vector2(0, 12) },

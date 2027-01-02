@@ -4,6 +4,7 @@ using Jerbo.DevConsole;
 using UnityEditor;
 using UnityEngine;
 using static Jerbo.NodeEditor.NodeEditorElements;
+using Object = UnityEngine.Object;
 
 namespace Jerbo.NodeEditor {
     public class NodeEditorWindow : EditorWindow {
@@ -19,8 +20,8 @@ namespace Jerbo.NodeEditor {
         const float GRID_TEXTURE_SIZE = 32f;
         const float SCROLL_SPEED = 0.02f;
         const float START_DRAG_DISTANCE = 8f;
-        const float MIN_SCALE = 0.1f;
-        const float MAX_SCALE = 3.0f;
+        const float CANVAS_ZOOM_MIN = 0.1f;
+        const float CANVAS_ZOOM_MAX = 3.0f;
         const string WINDOW_BACKGROUND_TEXTURE = "Grid";
 
         static Texture2D tex_background_grid;
@@ -29,24 +30,62 @@ namespace Jerbo.NodeEditor {
 
         static float canvas_zoom_value = 1f;
         static float canvas_zoom_lerp = 1f;
-        // static Vector2 last_click_pos;
+        
+        static readonly List<Drag> drag_targets = new ();
+        static readonly Drag canvas_pos = new ("Canvas");
+        static Vector2 drag_start_pos;
         static bool try_start_dragging;
         static bool is_dragging;
+        static bool is_selecting_area;
+        static Vector2 selection_box_start_pos;
         
-        Drag canvas_pos = new ("Canvas");
-        List<Drag> drag_targets = new ();
-        Drag[] rects;
+        static uint undo_start_idx;
+        static uint undo_active_end_idx;
+        static uint undo_last_assigned_idx;
+        const uint UNDO_LIMIT = 64;
+        // static readonly UndoRedo[] undo_buffer = new UndoRedo[UNDO_LIMIT];
+        
+        
+        static void undo_add(List<Object> before, List<Object> after) {
+            undo_active_end_idx++;
+            undo_last_assigned_idx = undo_active_end_idx;
+            
+            if (undo_active_end_idx - UNDO_LIMIT > undo_start_idx) {
+                undo_start_idx++;
+            }
 
+            // undo_buffer[undo_active_end_idx % UNDO_LIMIT] = new UndoRedo() { before = before, after = after };
+        }
+
+        static void undo_save(string label, params Object[] targets) {
+            Undo.RecordObjects(targets, label);
+        }
+
+        static void undo_redo() {
+            Undo.PerformRedo();
+        }
+        
+        static void undo_perform() {
+            if (undo_last_assigned_idx < undo_start_idx) return;
+            
+            // Undo.RecordObjects(undo_buffer[undo_active_end_idx].after, "bajs");
+            undo_active_end_idx--;
+        }
+        
+        
         List<Node> nodes = new () {
-            new ButtonNode() { pivot = new Drag("Node 1") },
-            new ButtonNode() { pivot = new Drag("Node 2") { pos = new Vector2(40, 0)} },
-            new ButtonNode() { pivot = new Drag("Node 3") { pos = new Vector2(40, 0)} },
-            new ButtonNode() { pivot = new Drag("Node 4") { pos = new Vector2(40, 0)} },
-            new ButtonNode() { pivot = new Drag("Node 5") { pos = new Vector2(40, 0)} },
+            new ButtonNode() { pivot = new Drag("Node 1") { pos = new Vector2(-100, 0)} },
+            new ButtonNode() { pivot = new Drag("Node 2") { pos = new Vector2(100, 0)} },
+            // new ButtonNode() { pivot = new Drag("Node 3") { pos = new Vector2(40, 0)} },
+            // new ButtonNode() { pivot = new Drag("Node 4") { pos = new Vector2(40, 0)} },
+            // new ButtonNode() { pivot = new Drag("Node 5") { pos = new Vector2(40, 0)} },
         };
         
         void OnEnable() {
             load_assets();
+            canvas_zoom_value = 1;
+            canvas_zoom_lerp  = Mathf.InverseLerp(CANVAS_ZOOM_MIN, CANVAS_ZOOM_MAX, canvas_zoom_value);
+            canvas_pos.pos    = position.size * 0.5f;
         }
 
         void OnGUI() {
@@ -64,15 +103,31 @@ namespace Jerbo.NodeEditor {
                 if (multiple_selection == false) {
                     drag_targets.Clear();
                 }
-
+                
                 drag_targets.Add(target);
             }
+        }
+
+        void select_node(Node node, bool selection_add, bool selection_remove) {
+            if (node.is_selected) {
+                if (selection_add || selection_remove) {
+                    node.is_selected = false;
+                }
+                return;
+            }
+            if (selection_add == false) {
+                for (int idx = 0; idx < nodes.Count; idx++) {
+                    nodes[idx].is_selected = false;
+                }
+            }
+
+            node.is_selected = true;
         }
         
         void process_inputs_before_nodes(Event e) {
             if (e.is_input_event() == false) return;
             
-            if (e.mouse_held(KeyCode.Mouse0, false) == false) {
+            if (e.mouse_held(KeyCode.Mouse0, false) == false || e.mouse_leave_window(false)) {
                 try_start_dragging = false;
             }
             else if (try_start_dragging) {
@@ -83,6 +138,11 @@ namespace Jerbo.NodeEditor {
             if (is_dragging && e.mouse_up(KeyCode.Mouse0)) {
                 is_dragging = false;
             }
+            
+            if (is_selecting_area && (e.mouse_up(KeyCode.Mouse0) || e.mouse_leave_window(false))) { 
+                is_selecting_area = false;
+                select_nodes_in_box(selection_box_start_pos, e.mousePosition, e.shift, e.control);
+            }
         }
         
         void process_inputs_after_nodes(Event e) {
@@ -90,7 +150,7 @@ namespace Jerbo.NodeEditor {
             
             if (e.mouse_scroll() != 0) {
                 canvas_zoom_lerp = Mathf.Clamp01(canvas_zoom_lerp - e.delta.y * SCROLL_SPEED);
-                canvas_zoom_value = Mathf.Lerp(MIN_SCALE, MAX_SCALE, canvas_zoom_lerp);
+                canvas_zoom_value = Mathf.Lerp(CANVAS_ZOOM_MIN, CANVAS_ZOOM_MAX, canvas_zoom_lerp);
             }
 
             if (e.down(KeyCode.Space)) {
@@ -99,8 +159,11 @@ namespace Jerbo.NodeEditor {
             }
 
             if (is_dragging) {
-                for (int idx = 0; idx < drag_targets.Count; idx++) {
-                    drag_targets[idx].pos += e.delta;
+                // for (int idx = 0; idx < drag_targets.Count; idx++) {
+                //     drag_targets[idx].pos += e.delta;
+                // }
+                for (int idx = 0; idx < nodes.Count; idx++) {
+                    if (nodes[idx].is_selected) nodes[idx].pivot.pos += e.delta;
                 }
             }
             
@@ -109,11 +172,71 @@ namespace Jerbo.NodeEditor {
             }
 
             if (e.mouse_down(KeyCode.Mouse0)) {
-                drag_targets.Clear();
-                try_start_dragging = false;
+                // drag_targets.Clear();
+                try_start_dragging      = false;
+                is_dragging             = false;
+                is_selecting_area       = true;
+                selection_box_start_pos = e.mousePosition;
             }
+
+            if (e.down(KeyCode.Escape)) {
+                for (int idx = 0; idx < nodes.Count; idx++) {
+                    nodes[idx].is_selected = false;
+                }
+            }
+            
+            // Keyobard debug
+            if (e.held(KeyCode.W)) canvas_pos.pos.y += 25;
+            if (e.held(KeyCode.S)) canvas_pos.pos.y -= 25;
+            if (e.held(KeyCode.D)) canvas_pos.pos.x -= 25;
+            if (e.held(KeyCode.A)) canvas_pos.pos.x += 25;
+            if (e.held(KeyCode.E)) canvas_zoom_lerp = Mathf.Clamp01(canvas_zoom_lerp - 1f * SCROLL_SPEED);
+            if (e.held(KeyCode.Q)) canvas_zoom_lerp = Mathf.Clamp01(canvas_zoom_lerp + 1f * SCROLL_SPEED);
+            canvas_zoom_value = Mathf.Lerp(CANVAS_ZOOM_MIN, CANVAS_ZOOM_MAX, canvas_zoom_lerp);
         }
 
+        enum SelectionType {
+            single,
+            add,
+            remove
+        }
+        
+        void select_nodes_in_box(Vector2 start_pos, Vector2 end_pos, bool selection_add, bool selection_remove) {
+            Rect          box_rect = new (start_pos, end_pos - start_pos);
+            SelectionType selection_type;
+            if (selection_add) {
+                selection_type = SelectionType.add;
+            }
+            else if (selection_remove) {
+                selection_type = SelectionType.remove;
+            }
+            else {
+                selection_type = SelectionType.single;
+            }
+            
+            for (int idx = 0; idx < nodes.Count; idx++) {
+                bool overlaps = box_rect.Overlaps(nodes[idx].bg_rect, true);
+                switch (selection_type) {
+                    default: throw new ArgumentOutOfRangeException();
+                    
+                    case SelectionType.single:
+                        nodes[idx].is_selected = overlaps;
+                    break;
+
+                    case SelectionType.add:
+                        if (overlaps) {
+                            nodes[idx].is_selected = true;
+                        }
+                    break;
+                    
+                    case SelectionType.remove:
+                        if (overlaps) {
+                            nodes[idx].is_selected = false;
+                        }
+                    break;
+                }
+            }
+        }
 
         void draw_window_and_nodes() {
             Draw.reset_frame_variables();
@@ -162,7 +285,8 @@ namespace Jerbo.NodeEditor {
                     if (node.bg_rect.Contains(mouse_pos)) {
                         has_found_hover = true;
                         if (input_event.mouse_down(KeyCode.Mouse0)) {
-                            drag_focus_target(node.pivot, input_event.control);
+                            select_node(node, input_event.shift, input_event.control);
+                            // drag_focus_target(node.pivot, input_event.control);
                             move_to_end++;
                         }
                     }
@@ -174,7 +298,11 @@ namespace Jerbo.NodeEditor {
                     nodes.Add(n);
                 }
             }
-            
+
+
+            if (is_selecting_area) {
+                Draw.rect(new Rect(selection_box_start_pos, mouse_pos - selection_box_start_pos), Color.cyan * 0.4f);
+            }
             
             process_inputs_after_nodes(input_event);
             GUI.EndClip();
@@ -228,7 +356,6 @@ namespace Jerbo.NodeEditor {
             Draw.set_color(Color.white);
         }
         
-        
         int process_input_element(Node node, NodeElement el, Event e, Vector2 mouse_pos, ref bool has_found_hover) {
             int update_node_array_pos = 0;
             
@@ -264,7 +391,8 @@ namespace Jerbo.NodeEditor {
                         }
 
                         if (e.mouse_down(KeyCode.Mouse0)) {
-                            drag_focus_target(node.pivot, e.control);
+                            // drag_focus_target(node.pivot, e.control);
+                            select_node(node, e.shift, e.control);
                             update_node_array_pos++;
                             try_start_dragging = true;
                         }
@@ -275,7 +403,7 @@ namespace Jerbo.NodeEditor {
 
             return update_node_array_pos;
         }
-        
+
         void update_node_layout(Node node) {
             Vector2     node_pos        = node.pivot.pos;
             Vector2     draw_pos        = node_pos;
@@ -333,7 +461,7 @@ namespace Jerbo.NodeEditor {
         }
         
         void draw_node(Node node) {
-            if (drag_targets.Contains(node.pivot)) {
+            if (node.is_selected) {
                 Draw.rect(node.bg_rect.extend(2), Color.deepSkyBlue * 0.6f);
             }
             Draw.rect(node.bg_rect, Color.gray2);
